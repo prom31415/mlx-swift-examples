@@ -1,0 +1,51 @@
+name: Build MLXChatExample Unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer || true
+          xcodebuild -version
+
+      - name: Resolve Swift Package dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project mlx-swift-examples.xcodeproj \
+            -scheme MLXChatExample \
+            -clonedSourcePackagesDirPath .build/SourcePackages
+
+      - name: Build MLXChatExample (Unsigned)
+        run: |
+          xcodebuild build \
+            -project mlx-swift-examples.xcodeproj \
+            -scheme MLXChatExample \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -clonedSourcePackagesDirPath .build/SourcePackages \
+            -derivedDataPath build \
+            INFOPLIST_KEY_NSLocalNetworkUsageDescription="Local LLM Server" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package into IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/MLXChatExample.app Payload/
+          zip -r MLXChatExample-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MLXChatExample-IPA
+          path: MLXChatExample-unsigned.ipa
